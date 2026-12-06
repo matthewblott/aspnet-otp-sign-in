@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "dgSpecHash": "PqEcELbgvlU=",
+  "success": true,
+  "projectFilePath": "/Users/Matt/Downloads/foo/OtpDemo.csproj",
+  "expectedPackageFiles": [
+    "/Users/Matt/.cache/nuget/packages/dapper/2.1.100/dapper.2.1.100.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/microsoft.data.sqlite/10.0.15/microsoft.data.sqlite.10.0.15.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/microsoft.data.sqlite.core/10.0.15/microsoft.data.sqlite.core.10.0.15.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/otp.net/1.4.1/otp.net.1.4.1.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/sqlitepclraw.bundle_e_sqlite3/2.1.13/sqlitepclraw.bundle_e_sqlite3.2.1.13.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/sqlitepclraw.core/2.1.13/sqlitepclraw.core.2.1.13.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/sqlitepclraw.lib.e_sqlite3/2.1.13/sqlitepclraw.lib.e_sqlite3.2.1.13.nupkg.sha512",
+    "/Users/Matt/.cache/nuget/packages/sqlitepclraw.provider.e_sqlite3/2.1.13/sqlitepclraw.provider.e_sqlite3.2.1.13.nupkg.sha512"
+  ],
+  "logs": []
+}
