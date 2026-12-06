@@ -43,7 +43,7 @@ app.UseAuthorization();
 
 app.MapGet("/", (HttpContext http) =>
 {
-  var email = WebUtility.HtmlEncode(http.User.FindFirstValue(ClaimTypes.Email));
+  var email = WebUtility.HtmlEncode(http.User.FindFirstValue(ClaimTypes.Email) ?? "guest");
   return Page($"""
     <h1>Signed in</h1>
     <p>Hello, {email}.</p>
@@ -58,6 +58,9 @@ app.MapGet("/sign-in", () => Page("""
   <form method="post" action="/sign-in">
     <label>Email <input type="email" name="email" required autofocus></label>
     <button>Send code</button>
+  </form>
+  <form method="post" action="/guest">
+    <button>Continue as guest</button>
   </form>
   """));
 
@@ -107,26 +110,26 @@ app.MapPost("/verify", async (HttpContext http) =>
   await db.ExecuteAsync(
     "update Users set OtpEnabled = 1, UpdatedAt = current_timestamp where UserId = @UserId", new { user.UserId });
 
-  var deviceToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-  await db.ExecuteAsync(
-    "insert into Sessions (DeviceToken, UserId) values (@deviceToken, @UserId)", new { deviceToken, user.UserId });
+  await StartSession(http, db, user.UserId, email);
+  return Results.Redirect("/");
+});
 
-  var identity = new ClaimsIdentity(
-    [
-      new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-        new Claim(ClaimTypes.Email, email),
-        new Claim("DeviceToken", deviceToken),
-      ],
-    CookieAuthenticationDefaults.AuthenticationScheme);
-  await http.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
-
+// A guest is a user without an email address.
+app.MapPost("/guest", async (HttpContext http) =>
+{
+  using var db = Open();
+  var userId = await db.ExecuteScalarAsync<long>("insert into Users default values returning UserId");
+  await StartSession(http, db, userId, null);
   return Results.Redirect("/");
 });
 
 app.MapPost("/sign-out", async (HttpContext http) =>
 {
+  var userId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
   var deviceToken = http.User.FindFirstValue("DeviceToken");
   using var db = Open();
+  // Deleting a guest also deletes their sessions (on delete cascade).
+  await db.ExecuteAsync("delete from Users where UserId = @userId and Email is null", new { userId });
   await db.ExecuteAsync("delete from Sessions where DeviceToken = @deviceToken", new { deviceToken });
   await http.SignOutAsync();
   return Results.Redirect("/sign-in");
@@ -134,12 +137,29 @@ app.MapPost("/sign-out", async (HttpContext http) =>
 
 app.Run();
 
+static async Task StartSession(HttpContext http, SqliteConnection db, long userId, string? email)
+{
+  var deviceToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+  await db.ExecuteAsync(
+    "insert into Sessions (DeviceToken, UserId) values (@deviceToken, @userId)", new { deviceToken, userId });
+
+  var claims = new List<Claim>
+  {
+    new(ClaimTypes.NameIdentifier, userId.ToString()),
+    new("DeviceToken", deviceToken),
+  };
+  if (email is not null) claims.Add(new Claim(ClaimTypes.Email, email));
+
+  var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+  await http.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
+}
+
 // Valid for 5 minutes (plus the previous 5-minute step).
 static Totp NewTotp(string secret) => new(Base32Encoding.ToBytes(secret), step: 300);
 
 static SqliteConnection Open()
 {
-  var db = new SqliteConnection("Data Source=app.db");
+  var db = new SqliteConnection("Data Source=app.db;Foreign Keys=True");
   db.Open();
   return db;
 }
